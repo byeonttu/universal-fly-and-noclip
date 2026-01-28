@@ -1,0 +1,68 @@
+local P, U, R = game:GetService("Players"), game:GetService("UserInputService"), game:GetService("RunService")
+local LP, Cam = P.LocalPlayer, workspace.CurrentCamera
+local S = {Fly = false, ESP = false, NC = false}
+local flySpd = 50
+
+-- [[ UI 구성 ]]
+local G = Instance.new("ScreenGui", game:GetService("CoreGui"))
+local F = Instance.new("Frame", G)
+F.Size, F.Position, F.BackgroundColor3, F.Active, F.Draggable = UDim2.new(0,200,0,180), UDim2.new(0.5,-100,0.5,-90), Color3.new(0,0,0), true, true
+Instance.new("UIListLayout", F)
+
+local function btn(t, v, cb)
+    local b = Instance.new("TextButton", F)
+    b.Size, b.Text, b.BackgroundColor3, b.TextColor3 = UDim2.new(1,0,0,45), t.." : OFF", Color3.new(0.2,0.2,0.2), Color3.new(1,1,1)
+    b.MouseButton1Click:Connect(function()
+        S[v] = not S[v]
+        b.Text = t.." : "..(S[v] and "ON" or "OFF")
+        b.BackgroundColor3 = S[v] and Color3.new(1,0,0) or Color3.new(0.2,0.2,0.2)
+        if cb then cb() end
+    end)
+end
+
+-- [[ 범용 Fly 로직 ]]
+local function startFly()
+    spawn(function()
+        local c = LP.Character or LP.CharacterAdded:Wait()
+        local hrp = c:WaitForChild("HumanoidRootPart")
+        local bv, bg = Instance.new("BodyVelocity", hrp), Instance.new("BodyGyro", hrp)
+        bv.MaxForce, bg.MaxTorque = Vector3.new(9e9,9e9,9e9), Vector3.new(9e9,9e9,9e9)
+        while S.Fly and c.Parent do
+            R.RenderStepped:Wait()
+            local dir = Vector3.new(0,0,0)
+            if U:IsKeyDown("W") then dir = dir + Cam.CFrame.LookVector end
+            if U:IsKeyDown("S") then dir = dir - Cam.CFrame.LookVector end
+            if U:IsKeyDown("A") then dir = dir - Cam.CFrame.RightVector end
+            if U:IsKeyDown("D") then dir = dir + Cam.CFrame.RightVector end
+            bv.Velocity = dir * flySpd
+            bg.CFrame = Cam.CFrame
+            c.Humanoid.PlatformStand = true
+        end
+        bv:Destroy() bg:Destroy()
+        if c:FindFirstChild("Humanoid") then c.Humanoid.PlatformStand = false end
+    end)
+end
+
+-- 버튼 구성 (Silent Aim 삭제됨)
+btn("FLY", "Fly", function() if S.Fly then startFly() end end)
+btn("NOCLIP", "NC")
+btn("ESP", "ESP")
+
+-- [[ 루프: Noclip & ESP ]]
+R.RenderStepped:Connect(function()
+    if S.NC and LP.Character then
+        for _, v in pairs(LP.Character:GetDescendants()) do if v:IsA("BasePart") then v.CanCollide = false end end
+    end
+    if S.ESP then
+        for _, p in pairs(P:GetPlayers()) do
+            if p ~= LP and p.Character and not p.Character:FindFirstChild("E") then
+                local h = Instance.new("Highlight", p.Character) h.Name = "E"
+                h.FillColor = Color3.new(1,0,0)
+            end
+        end
+    else
+        for _, p in pairs(P:GetPlayers()) do if p.Character and p.Character:FindFirstChild("E") then p.Character.E:Destroy() end end
+    end
+end)
+
+U.InputBegan:Connect(function(i, g) if not g and i.KeyCode == Enum.KeyCode.RightShift then F.Visible = not F.Visible end end)
